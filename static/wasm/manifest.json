@@ -1,0 +1,42 @@
+[
+  {
+    "id": "hello",
+    "title": "Hello from WebAssembly",
+    "source": "// The smallest Tandem program that runs in the browser playground.\nprintln(\"Hello, Tandem — from WebAssembly!\");\n",
+    "stdout": "Hello, Tandem — from WebAssembly!\n",
+    "wasmFile": "hello.wasm",
+    "ms": 250
+  },
+  {
+    "id": "language-core",
+    "title": "Language core",
+    "source": "// The language core that runs in v1 of the wasm build: numbers, strings,\n// arrays, maps, classes and errors. No files, no network, no processes.\n\nprintln(\"numbers:\", 2 + 3 * 4, 7 / 2, Math.floor(9.8));\n\nconst name = \"Tandem\";\nprintln(\"strings:\", name.length, name.toUpperCase(), name[0]);\n\nconst xs: f64[] = [3, 1, 4, 1, 5];\nxs.push(9);\nprintln(\"array:\", xs.length, xs[2], xs.join(\"-\"));\n\nconst scores = new Map();\nscores.set(\"ada\", 36);\nscores.set(\"linus\", 28);\nprintln(\"map:\", scores.get(\"ada\"), scores.has(\"linus\"), scores.size);\n\nclass Point {\n  x: f64 = 0;\n  y: f64 = 0;\n\n  constructor(self: Point, x: f64, y: f64) {\n    self.x = x;\n    self.y = y;\n  }\n\n  norm(self: Point): f64 {\n    return Math.sqrt(self.x * self.x + self.y * self.y);\n  }\n}\n\nconst p = new Point(3, 4);\nprintln(\"class:\", p.x, p.y, p.norm());\n\ntry {\n  throw new Error(\"something failed\");\n} catch (e) {\n  println(\"caught:\", e.message);\n}\n\nfn fib(n: f64): f64 { return n < 2 ? n : fib(n - 1) + fib(n - 2); }\nprintln(\"fib(20):\", fib(20));\n",
+    "stdout": "numbers: 14 3.5 9\nstrings: 6 TANDEM T\narray: 6 4 3-1-4-1-5-9\nmap: 36 true 2\nclass: 3 4 5\ncaught: something failed\nfib(20): 6765\n",
+    "wasmFile": "language-core.wasm",
+    "ms": 292
+  },
+  {
+    "id": "toon",
+    "title": "TOON encode and decode",
+    "source": "// TOON (Token-Oriented Object Notation) written and read back: the codec is\n// pure C over the shared value model, so it runs in the wasm build too.\n\nconst rows = [\n  { sku: \"A1\", qty: 2, price: 9.99 },\n  { sku: \"B2\", qty: 1, price: 14.5 },\n];\n\nconst text = TOON.stringify(rows);\nprintln(text);\n\nconst back = TOON.parse(text);\nprintln(\"row 1:\", back[1].sku, back[1].qty, back[1].price);\n",
+    "stdout": "[2]{sku,qty,price}:\n  A1,2,9.99\n  B2,1,14.5\nrow 1: B2 1 14.5\n",
+    "wasmFile": "toon.wasm",
+    "ms": 362
+  },
+  {
+    "id": "memory",
+    "title": "Collected heap",
+    "source": "// The wasm heap is collected and its arena chunks are reused: each pass makes\n// strings the program drops, a collection brings the live heap back down, and\n// linear memory stays at the peak instead of growing with every pass.\nlet live = 0;\nfor (let i = 0; i < 2000; i++) {\n  const s = \"row-\" + i + \"-\" + \"x\".repeat(48);\n  live = live + s.length;\n}\nconst st = memory.stats() as any;\nprintln(\"wrote \" + String(live) + \" chars; live=\" + String(st.live) + \" peak=\" + String(st.peak) + \" gcRuns=\" + String(st.gcRuns) + \" wasm=\" + String(st.wasmBytes));\nmemory.collect();\nconst after = memory.stats() as any;\nprintln(\"after collect: live=\" + String(after.live) + \" wasm=\" + String(after.wasmBytes));\nfor (let i = 0; i < 2000; i++) {\n  const s = \"row-\" + i + \"-\" + \"x\".repeat(48);\n  live = live + s.length;\n}\nconst end = memory.stats() as any;\nprintln(\"second pass: live=\" + String(end.live) + \" wasm=\" + String(end.wasmBytes) + \" chunks=\" + String(end.wasmChunks));\n",
+    "stdout": "wrote 112890 chars; live=10200 peak=10200 gcRuns=2 wasm=3407872\nafter collect: live=10848 wasm=3473408\nsecond pass: live=11016 wasm=3473408 chunks=2\n",
+    "wasmFile": "memory.wasm",
+    "ms": 369
+  },
+  {
+    "id": "order-total",
+    "title": "Order total",
+    "source": "class Order { items: string[] = []; total: f64 = 0; add(self: Order, name: string, price: f64): void { self.items.push(name); self.total += price; } get count(self: Order): f64 { return self.items.length; } } const order = new Order(); order.add(\"book\", 30); order.add(\"lamp\", 62); println(order.count + \" items, total \" + order.total);\n",
+    "stdout": "2 items, total 92\n",
+    "wasmFile": "order-total.wasm",
+    "ms": 505
+  }
+]
